@@ -12,13 +12,17 @@ export interface NodeDefinition<State extends JsonValue, Config extends JsonValu
     name: string;
     configSchema: z.ZodType<Config>;
     stateSchema: z.ZodType<State>;
-    outboundMessageSchema: Array<z.ZodType<Message>>;
 
     initialize(config: Config): State;
-    step(config: Config, state: State, message: Message): Promise<StepOutput<State>>;
+    step(config: Config, nodeId: string, state: State, message: Message): Promise<StepOutput<State>>;
 };
 
-export interface Repository {
-    register(definition: NodeDefinition<JsonValue, JsonValue>): void;
-    get(name: string): NodeDefinition<JsonValue, JsonValue> | undefined;
+export class Repository {
+  private nodes = new Map<string, NodeDefinition<JsonValue, JsonValue>>();
+  register(definition: NodeDefinition<JsonValue, JsonValue>): void {
+    this.nodes.set(definition.name, definition);
+  }
+  get(name: string): NodeDefinition<JsonValue, JsonValue> | undefined {
+    return this.nodes.get(name);
+  }
 }

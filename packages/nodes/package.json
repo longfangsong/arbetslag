@@ -1,0 +1,36 @@
+{
+  "name": "@arbetslag/nodes",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Predefined node definitions.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "type-check": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "lint:check": "biome lint src tests",
+    "format": "biome format --write src tests"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "biome": "catalog:",
+    "tsdown": "^0.23.0",
+    "typescript": "catalog:"
+  },
+  "dependencies": {
+    "@arbetslag/kernel": "workspace:*",
+    "date-fns": "^4.4.0",
+    "type-fest": "catalog:",
+    "zod": "catalog:"
+  }
+}

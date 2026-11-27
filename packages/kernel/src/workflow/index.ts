@@ -26,12 +26,12 @@ export class Graph {
     id: string,
     nodes: Array<Node>,
     edges: Array<Edge>,
-    triggers: Array<TriggerSubscription>,
+    triggerSubscriptions: Array<TriggerSubscription>,
   ) {
     this.id = id;
     this.nodes = nodes;
     this.edges = edges;
-    this.triggerSubscriptions = triggers;
+    this.triggerSubscriptions = triggerSubscriptions;
     this.inbox = [];
   }
 
@@ -55,21 +55,22 @@ export class Graph {
     );
   }
 
-  private deliver(context: Context, message: Message) {
+  private deliver(message: Message) {
     const edges = this.edges.filter(
       (it) => it.from === message.from && it.type === message.type,
     );
-    for (let edge of edges) {
+    for (const edge of edges) {
       switch (edge.to) {
         case "broadcast": {
           this.nodes.forEach((it) => it.inputBox.push(message));
           break;
         }
-        case "system":
+        case "system": {
           this.inbox.push(message);
           break;
+        }
         default: {
-          for (let target of edge.to) {
+          for (const target of edge.to) {
             this.nodes.find((it) => it.id === target)?.inputBox.push(message);
           }
         }
@@ -77,104 +78,133 @@ export class Graph {
     }
   }
 
-  private busyNodes(): Array<Node> {
-    return this.nodes.filter((it) => it.inputBox.length > 0);
-  }
-
   private handleSystemMessage(context: Context, message: Message) {
     switch (message.type) {
-      case "createNode":
-        const definitionName = message["definitionName"] as string;
-        const node = Node.create(context, definitionName, message["config"]!);
-        this.nodes.push(node);
-        this.deliver(context, {
-          id: newId(),
-          type: "nodeCreated",
-          from: "system",
-          to: message.from,
-          nodeId: node.id,
-        });
+      case "createNode": {
+        this.createNode(context, message);
         break;
-      case "createEdge":
-        const edgeFrom = message["edgeFrom"] as string;
-        const edgeTo = message["edgeTo"] as string;
-        const edgeType = message["edgeType"] as string;
-        const existingEdge = this.edges.find(
-          (it) => it.from === edgeFrom && it.type === edgeTo,
-        );
-        if (existingEdge) {
-          if (!Array.isArray(existingEdge.to)) {
-            throw "todo: implement error handling";
-          }
-          existingEdge.to.push(edgeTo);
-        } else {
-          this.edges.push({
-            from: edgeFrom,
-            to: [edgeTo],
-            type: edgeType,
-          });
-        }
-        this.deliver(context, {
-          id: newId(),
-          type: "edgeCreated",
-          from: "system",
-          to: message.from,
-        });
+      }
+      case "createEdge": {
+        this.createEdge(message);
         break;
-      case "deleteNode":
-        const id = message["id"] as string;
-        this.nodes = this.nodes.filter((it) => it.id !== id);
-        this.edges.forEach((it) => {
-          if (it.from === id) {
-            it.to = [];
-          }
-          if (Array.isArray(it.to)) {
-            it.to = it.to.filter((to) => to !== id);
-          }
-        });
-        this.edges = this.edges.filter(
-          (edge) => !(Array.isArray(edge.to) && edge.to.length === 0),
-        );
-        this.deliver(context, {
-          id: newId(),
-          type: "nodeDeleted",
-          from: "system",
-          to: message.from,
-        });
+      }
+      case "deleteNode": {
+        this.deleteNode(message);
         break;
-      case "deleteEdge":
-        const from = message["from"] as string;
-        const to = message["to"] as string;
-        const type = message["type"] as string;
-        const edge = this.edges.find(
-          (edge) => edge.from === from && edge.type === to,
-        );
-        if (Array.isArray(edge?.to)) {
-          edge.to = edge.to.filter((it) => it !== to);
-        }
-        this.deliver(context, {
-          id: newId(),
-          type: "edgeDeleted",
-          from: "system",
-          to: message.from,
-
-          edgeFrom: from,
-          edgeTo: to,
-          edgeType: type,
-        });
+      }
+      case "deleteEdge": {
+        this.deleteEdge(message);
         break;
+      }
     }
+  }
+
+  private deleteEdge(message: Message) {
+    const from = message["from"] as string;
+    const to = message["to"] as string;
+    const type = message["type"] as string;
+    const edge = this.edges.find(
+      (it) => it.from === from && it.type === type
+    );
+    if (Array.isArray(edge?.to)) {
+      edge.to = edge.to.filter((it) => it !== to);
+      if (edge.to.length === 0) {
+        this.edges = this.edges.filter((it) => it !== edge);
+      }
+    }
+    this.deliver({
+      id: newId(),
+      type: "edgeDeleted",
+      from: "system",
+      to: message.from,
+
+      edgeFrom: from,
+      edgeTo: to,
+      edgeType: type,
+    });
+  }
+
+  private deleteNode(message: Message) {
+    const id = message["id"] as string;
+    this.nodes = this.nodes.filter((it) => it.id !== id);
+    this.edges.forEach((it) => {
+      if (it.from === id) {
+        it.to = [];
+      }
+      if (Array.isArray(it.to)) {
+        it.to = it.to.filter((to) => to !== id);
+      }
+    });
+    this.edges = this.edges.filter(
+      (edge) => !(Array.isArray(edge.to) && edge.to.length === 0)
+    );
+    this.deliver({
+      id: newId(),
+      type: "nodeDeleted",
+      from: "system",
+      to: message.from,
+    });
+  }
+
+  private createEdge(message: Message) {
+    const edgeFrom = message["edgeFrom"] as string;
+    const edgeTo = message["edgeTo"] as string;
+    const edgeType = message["edgeType"] as string;
+    const existingEdge = this.edges.find(
+      (it) => it.from === edgeFrom && it.type === edgeType
+    );
+    if (existingEdge) {
+      if (!Array.isArray(existingEdge.to)) {
+        throw new Error(
+          `cannot add edge from ${edgeFrom} (${edgeType}): it already targets ${existingEdge.to}`
+        );
+      }
+      if (!existingEdge.to.includes(edgeTo)) {
+        existingEdge.to.push(edgeTo);
+      }
+    } else {
+      this.edges.push({
+        from: edgeFrom,
+        to: [edgeTo],
+        type: edgeType,
+      });
+    }
+    this.deliver({
+      id: newId(),
+      type: "edgeCreated",
+      from: "system",
+      to: message.from,
+    });
+  }
+
+  private createNode(context: Context, message: Message) {
+    const definitionName = message["definitionName"] as string;
+    const node = Node.create(context, definitionName, message["config"] ?? null);
+    this.nodes.push(node);
+    this.deliver({
+      id: newId(),
+      type: "nodeCreated",
+      from: "system",
+      to: message.from,
+      nodeId: node.id,
+    });
   }
 
   async stepUntilIdle(context: Context, message: Message) {
-    // todo: assert message is from a triggerConfig in this graph
-    this.deliver(context, message);
+    this.deliver(message);
     await this.stepAllNodes(context);
     while (this.inbox.length > 0) {
-      this.inbox.forEach((it) => this.handleSystemMessage(context, it));
+      const systemMessages = this.inbox;
       this.inbox = [];
+      for (const systemMessage of systemMessages) {
+        this.handleSystemMessage(context, systemMessage);
+      }
       await this.stepAllNodes(context);
     }
+  }
+
+  private busyNodes(): Array<Node> {
+    return this.nodes.filter((it) => it.inputBox.length > 0);
   }
 
   private async stepAllNodes(context: Context) {
@@ -183,7 +213,7 @@ export class Graph {
       const newMessages = (
         await Promise.all(busyNodes.map((it) => it.stepUntilEmpty(context)))
       ).flat();
-      newMessages.map((it) => this.deliver(context, it));
+      newMessages.map((it) => this.deliver(it));
       busyNodes = this.busyNodes();
     }
   }
