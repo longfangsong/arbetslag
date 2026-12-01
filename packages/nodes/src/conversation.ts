@@ -55,7 +55,7 @@ export const historySchema = z.array(historyEntrySchema);
 export type History = z.infer<typeof historySchema>;
 
 export type ConversationCommandMessages = Message & (
-    { type: "conversation.append", payload: HistoryEntry } |
+  { type: "conversation.append", payload: Array<HistoryEntry> } |
     { type: "conversation.replace", payload: History} |
     { type: "conversation.request" }
 );
@@ -103,7 +103,7 @@ export class Conversation implements NodeDefinition<History, {}> {
             case "conversation.append": {
                 const next: History = [
                     ...state,
-                    historyEntrySchema.parse(message.payload),
+                    ...(message.payload as Array<HistoryEntry>).map(it => historyEntrySchema.parse(it)),
                 ];
                 return { state: next, sendMessages: [updated(nodeId, next)] };
             }

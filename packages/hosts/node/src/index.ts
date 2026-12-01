@@ -4,6 +4,12 @@ import {
   TriggerRepository,
   type NodeDefinition,
 } from "@arbetslag/kernel";
+import {
+  Conversation,
+  DefaultAgentDispatcher,
+  GetTime,
+  OpenAICompletion,
+} from "@arbetslag/nodes";
 import { z } from "zod";
 import { SqliteStore } from "./sqliteStore";
 import { WebhookTrigger } from "./webhookTrigger";
@@ -53,6 +59,10 @@ async function seedDemoGraph() {
 async function main() {
   const nodeDefinitionRepository = new NodeDefinitionRepository();
   nodeDefinitionRepository.register(echoNode);
+  nodeDefinitionRepository.register(new Conversation());
+  nodeDefinitionRepository.register(new DefaultAgentDispatcher());
+  nodeDefinitionRepository.register(new GetTime());
+  nodeDefinitionRepository.register(new OpenAICompletion());
   const triggerRepository = new TriggerRepository();
   const webhookTrigger = new WebhookTrigger();
   triggerRepository.register(webhookTrigger);

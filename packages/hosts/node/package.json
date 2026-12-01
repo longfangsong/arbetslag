@@ -28,6 +28,7 @@
 	},
 	"dependencies": {
 		"@arbetslag/kernel": "workspace:*",
+		"@arbetslag/nodes": "workspace:*",
 		"nanoid": "catalog:",
 		"type-fest": "catalog:",
 		"zod": "catalog:"

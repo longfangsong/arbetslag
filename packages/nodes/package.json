@@ -30,6 +30,7 @@
   "dependencies": {
     "@arbetslag/kernel": "workspace:*",
     "date-fns": "^4.4.0",
+    "openai": "^7.66.0",
     "type-fest": "catalog:",
     "zod": "catalog:"
   }
